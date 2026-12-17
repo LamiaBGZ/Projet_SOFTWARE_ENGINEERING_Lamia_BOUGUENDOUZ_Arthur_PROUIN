@@ -1,14 +1,14 @@
 import os
 import secrets
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import joblib
 import pandas as pd
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Security
 from fastapi.security import APIKeyHeader
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 # Chemins du projet
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -58,25 +58,54 @@ class CustomerData(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    gender: str
-    SeniorCitizen: int
-    Partner: str
-    Dependents: str
-    tenure: int
-    PhoneService: str
-    MultipleLines: str
-    InternetService: str
-    OnlineSecurity: str
-    OnlineBackup: str
-    DeviceProtection: str
-    TechSupport: str
-    StreamingTV: str
-    StreamingMovies: str
-    Contract: str
-    PaperlessBilling: str
-    PaymentMethod: str
-    MonthlyCharges: float
-    TotalCharges: float
+    gender: Literal["Female", "Male"] = Field(..., description="Genre du client")
+    SeniorCitizen: Literal[0, 1] = Field(
+        ..., description="Client senior (0 = non, 1 = oui)"
+    )
+    Partner: Literal["Yes", "No"] = Field(..., description="Client en couple")
+    Dependents: Literal["Yes", "No"] = Field(..., description="Personnes à charge")
+    tenure: int = Field(..., ge=0, description="Ancienneté du client en mois")
+    PhoneService: Literal["Yes", "No"] = Field(
+        ..., description="Service téléphonique actif"
+    )
+    MultipleLines: Literal["Yes", "No", "No phone service"] = Field(
+        ..., description="Lignes téléphoniques multiples"
+    )
+    InternetService: Literal["DSL", "Fiber optic", "No"] = Field(
+        ..., description="Type d'accès Internet"
+    )
+    OnlineSecurity: Literal["Yes", "No", "No internet service"] = Field(
+        ..., description="Option sécurité en ligne"
+    )
+    OnlineBackup: Literal["Yes", "No", "No internet service"] = Field(
+        ..., description="Option sauvegarde en ligne"
+    )
+    DeviceProtection: Literal["Yes", "No", "No internet service"] = Field(
+        ..., description="Option protection des équipements"
+    )
+    TechSupport: Literal["Yes", "No", "No internet service"] = Field(
+        ..., description="Option support technique"
+    )
+    StreamingTV: Literal["Yes", "No", "No internet service"] = Field(
+        ..., description="Option streaming TV"
+    )
+    StreamingMovies: Literal["Yes", "No", "No internet service"] = Field(
+        ..., description="Option streaming films"
+    )
+    Contract: Literal["Month-to-month", "One year", "Two year"] = Field(
+        ..., description="Type de contrat"
+    )
+    PaperlessBilling: Literal["Yes", "No"] = Field(
+        ..., description="Facturation électronique"
+    )
+    PaymentMethod: Literal[
+        "Electronic check",
+        "Mailed check",
+        "Bank transfer (automatic)",
+        "Credit card (automatic)",
+    ] = Field(..., description="Moyen de paiement")
+    MonthlyCharges: float = Field(..., ge=0.0, description="Montant mensuel facturé")
+    TotalCharges: float = Field(..., ge=0.0, description="Montant total facturé")
 
 
 @app.get("/health")
@@ -99,19 +128,20 @@ def predict_churn(
             detail="Le modèle entraîné est introuvable.",
         )
 
-    # Charger le modèle
-    model = joblib.load(MODEL_PATH)
+    try:
+        # Charger le modèle et effectuer la prédiction
+        model = joblib.load(MODEL_PATH)
+        customer_df = pd.DataFrame([customer.model_dump()])
+        prediction = int(model.predict(customer_df)[0])
+        probability = float(model.predict_proba(customer_df)[0][1])
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Erreur lors de l'exécution de la prédiction.",
+        ) from exc
 
-    # Transformer les données reçues en DataFrame
-    customer_df = pd.DataFrame([customer.model_dump()])
-
-    # Prédire le départ du client
-    prediction = int(model.predict(customer_df)[0])
-
-    # Calculer la probabilité de départ
-    probability = float(model.predict_proba(customer_df)[0][1])
-
-    # Retourner la réponse JSON
     return {
         "churn_prediction": prediction,
         "churn_probability": round(probability, 4),
