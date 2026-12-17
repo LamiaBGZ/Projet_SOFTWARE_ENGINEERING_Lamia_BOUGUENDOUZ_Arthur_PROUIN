@@ -1,3 +1,4 @@
+import logging
 import os
 import secrets
 from pathlib import Path
@@ -9,6 +10,13 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Security
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, ConfigDict, Field
+
+logger = logging.getLogger(__name__)
+if not logging.getLogger().handlers:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+    )
 
 # Chemins du projet
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -39,12 +47,14 @@ def verify_api_key(
     expected_key = os.getenv("API_KEY")
 
     if not expected_key:
+        logger.error("Configuration manquante : API_KEY serveur absente")
         raise HTTPException(
             status_code=503,
             detail="La clé API du serveur n'est pas configurée.",
         )
 
     if api_key is None or not secrets.compare_digest(api_key, expected_key):
+        logger.warning("Requête rejetée : clé API absente ou invalide")
         raise HTTPException(
             status_code=401,
             detail="Clé API absente ou invalide.",
@@ -111,6 +121,7 @@ class CustomerData(BaseModel):
 @app.get("/health")
 def health_check() -> dict[str, str]:
     """Vérifie que l'API est disponible."""
+    logger.info("Vérification de santé /health")
     return {"status": "ok"}
 
 
@@ -120,9 +131,11 @@ def predict_churn(
     api_key: str = Security(verify_api_key),
 ) -> dict[str, Any]:
     """Prédit le départ d'un client avec le modèle entraîné."""
+    del api_key
 
     # Vérifier que le modèle existe
     if not MODEL_PATH.is_file():
+        logger.error("Modèle introuvable à l'emplacement %s", MODEL_PATH)
         raise HTTPException(
             status_code=503,
             detail="Le modèle entraîné est introuvable.",
@@ -137,14 +150,22 @@ def predict_churn(
     except HTTPException:
         raise
     except Exception as exc:
+        logger.exception("Erreur lors de l'exécution de la prédiction")
         raise HTTPException(
             status_code=503,
             detail="Erreur lors de l'exécution de la prédiction.",
         ) from exc
 
+    rounded_prob = round(probability, 4)
+    logger.info(
+        "Prédiction /predict réussie : churn_prediction=%d, churn_probability=%.4f",
+        prediction,
+        rounded_prob,
+    )
+
     return {
         "churn_prediction": prediction,
-        "churn_probability": round(probability, 4),
+        "churn_probability": rounded_prob,
         "message": (
             "Le client risque de partir."
             if prediction == 1

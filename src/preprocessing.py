@@ -1,28 +1,51 @@
+import logging
+
 import pandas as pd
 
 from src.data_loader import load_data
 
+logger = logging.getLogger(__name__)
+
 
 def clean_data(df: pd.DataFrame) -> pd.DataFrame:
     """Nettoie les données des clients télécoms."""
-    df = df.copy()
+    initial_rows = len(df)
+    logger.info("Début du nettoyage des données (%d lignes)", initial_rows)
 
-    # Convertir TotalCharges en nombres
-    df["TotalCharges"] = pd.to_numeric(df["TotalCharges"], errors="coerce")
+    try:
+        cleaned = df.copy()
 
-    # Supprimer les lignes avec TotalCharges manquant
-    df = df.dropna(subset=["TotalCharges"])
+        # Convertir TotalCharges en nombres
+        cleaned["TotalCharges"] = pd.to_numeric(
+            cleaned["TotalCharges"], errors="coerce"
+        )
 
-    # Supprimer l'identifiant du client
-    df = df.drop(columns=["customerID"])
+        # Supprimer les lignes avec TotalCharges manquant
+        cleaned = cleaned.dropna(subset=["TotalCharges"])
 
-    # Convertir la cible Churn en 0 et 1
-    df["Churn"] = df["Churn"].map({"No": 0, "Yes": 1})
+        # Supprimer l'identifiant du client
+        cleaned = cleaned.drop(columns=["customerID"])
 
-    return df
+        # Convertir la cible Churn en 0 et 1
+        cleaned["Churn"] = cleaned["Churn"].map({"No": 0, "Yes": 1})
+    except Exception:
+        logger.exception("Erreur lors du nettoyage des données")
+        raise
+
+    removed_rows = initial_rows - len(cleaned)
+    logger.info(
+        "Nettoyage terminé : %d lignes conservées, %d supprimées",
+        len(cleaned),
+        removed_rows,
+    )
+    return cleaned
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+    )
     data = load_data()
     cleaned_data = clean_data(data)
 
