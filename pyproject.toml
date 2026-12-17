@@ -1,3 +1,37 @@
+[project]
+name = "customer-churn-prediction"
+version = "1.0.0"
+description = "API et pipeline de prédiction du départ des clients télécoms (Telco Customer Churn)"
+readme = "README.md"
+requires-python = ">=3.11,<3.16"
+authors = [
+    { name = "Arthur Prouin" },
+    { name = "Lamia Bouguendouz" },
+]
+dependencies = [
+    "pandas",
+    "scikit-learn",
+    "joblib",
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic",
+    "python-dotenv",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "httpx",
+    "ruff",
+    "black",
+    "sphinx",
+    "sphinx-rtd-theme",
+]
+
+[tool.poetry]
+packages = [{ include = "src" }]
+
 [tool.black]
 line-length = 88
 target-version = ["py310", "py311", "py312"]
@@ -22,3 +56,7 @@ ignore = [
 [tool.ruff.format]
 quote-style = "double"
 line-ending = "auto"
+
+[build-system]
+requires = ["poetry-core>=1.9.0"]
+build-backend = "poetry.core.masonry.api"
