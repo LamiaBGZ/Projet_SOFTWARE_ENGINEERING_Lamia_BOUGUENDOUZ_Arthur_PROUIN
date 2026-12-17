@@ -4,11 +4,11 @@
 
 Ce projet est réalisé dans le cadre du module **Software Engineering for Data (M2)**.
 
-L'objectif est de développer une application Python de Machine Learning permettant de prédire le risque de départ (*churn*) des clients d'un opérateur télécom.
+L'objectif est de développer une application Python de Machine Learning permettant de prédire le risque de départ (*churn*) des clients d'un opérateur télécom, tout en appliquant les bonnes pratiques du génie logiciel : architecture modulaire, API REST sécurisée, logging structuré, tests automatisés, qualité de code, packaging, documentation technique et intégration continue.
 
-Le projet vise également à appliquer les bonnes pratiques du génie logiciel : architecture modulaire, API REST, sécurité, tests automatisés, documentation, packaging et intégration continue.
+**État actuel :** projet fonctionnel, testé, documenté, packagé avec **Poetry** et validé automatiquement par **GitHub Actions (CI)**.
 
-**État actuel :** première version fonctionnelle du modèle et de l'API, accompagnée de tests automatisés. La couverture de code atteint **85 %**, dépassant l'objectif minimum de 75 %. Le développement reste en cours.
+---
 
 ## 2. Dataset
 
@@ -19,25 +19,25 @@ Il contient initialement :
 - **21 colonnes**
 - Une variable cible : `Churn` (`Yes` ou `No`)
 
-Les données comprennent notamment l'ancienneté du client, son type de contrat, les services souscrits et les montants facturés.
+Les données comprennent notamment l'ancienneté du client (`tenure`), son type de contrat, les services souscrits et les montants facturés.
 
 Après nettoyage, **7 032 observations** sont conservées.
 
-La provenance exacte du fichier, ses conditions de réutilisation et ses limites seront documentées dans une prochaine version.
+---
 
 ## 3. Méthodologie Machine Learning
 
-Les étapes actuellement implémentées sont :
+Les étapes implémentées sont :
 
-1. Chargement des données CSV avec Pandas.
-2. Conversion de `TotalCharges` en valeurs numériques.
+1. Chargement des données CSV avec Pandas (`src/data_loader.py`).
+2. Conversion de `TotalCharges` en valeurs numériques (`src/preprocessing.py`).
 3. Suppression des observations présentant des valeurs manquantes dans `TotalCharges`.
 4. Suppression de l'identifiant `customerID`.
 5. Encodage de la variable cible : `No = 0`, `Yes = 1`.
 6. Préparation des variables numériques et catégorielles avec `StandardScaler` et `OneHotEncoder`.
-7. Séparation des données en 80 % pour l'entraînement et 20 % pour le test.
-8. Entraînement d'un modèle de régression logistique.
-9. Évaluation et sauvegarde du pipeline entraîné avec Joblib.
+7. Séparation des données en 80 % pour l'entraînement et 20 % pour le test (`stratify=y`).
+8. Entraînement d'un modèle de régression logistique (`src/train.py`).
+9. Évaluation et sauvegarde du pipeline entraîné avec Joblib (`models/churn_model.joblib`).
 
 ### Résultats préliminaires
 
@@ -49,51 +49,103 @@ Les étapes actuellement implémentées sont :
 | Modèle | Régression logistique |
 | Accuracy sur le jeu de test | **80,38 %** |
 
-Ces résultats constituent une première référence. Des métriques complémentaires, notamment la précision, le rappel, le F1-score et la matrice de confusion, seront ajoutées.
+---
 
 ## 4. API REST avec FastAPI
 
-Une API REST a été développée avec FastAPI.
+Une API REST a été développée avec **FastAPI** (`src/api.py`).
 
 | Méthode | Endpoint | Fonction |
 |---|---|---|
-| GET | `/health` | Vérifier que l'API fonctionne |
-| POST | `/predict` | Prédire le risque de départ d'un client |
+| `GET` | `/health` | Vérifier que l'API est disponible |
+| `POST` | `/predict` | Prédire le risque de départ d'un client |
 
-L'endpoint `/predict` reçoit les caractéristiques d'un client au format JSON et renvoie une prédiction ainsi qu'une probabilité estimée de départ.
+L'endpoint `/predict` reçoit les caractéristiques d'un client au format JSON et renvoie :
+- `churn_prediction` (`0` ou `1`) ;
+- `churn_probability` (probabilité estimée arrondie à 4 décimales) ;
+- `message` (interprétation métier).
 
-L'API utilise :
-- Pydantic pour la validation des données ;
-- Joblib pour charger le modèle entraîné ;
-- Une clé API transmise dans l'en-tête `X-API-Key` ;
-- Un fichier `.env` pour la configuration locale ;
-- Swagger UI pour la documentation interactive.
+### Sécurité et validation
 
-### Vérifications réalisées
+- **Validation stricte avec Pydantic** (`CustomerData`) : types `Literal`, bornes numériques (`ge=0`) et `extra="forbid"`.
+- **Authentification par clé API** via l'en-tête HTTP `X-API-Key` (comparaison en temps constant avec `secrets.compare_digest`).
+- **Configuration sécurisée** via `.env` (exclu de Git).
+- **Gestion propre des erreurs** : `401 Unauthorized`, `422 Unprocessable Entity`, `503 Service Unavailable`.
+- **Logging structuré** : traçage des appels et des erreurs sans jamais journaliser de clés API ni de secrets.
 
-Les vérifications manuelles suivantes ont été effectuées :
+### Lancer l'API en local
 
-- `GET /health` : réponse `200 OK`.
-- `POST /predict` avec une clé valide : réponse `200 OK`.
-- `POST /predict` sans clé : réponse `401 Unauthorized`.
+```powershell
+# Définir une clé API de test (ou utiliser celle du fichier .env)
+$env:API_KEY = "ma-cle-test-locale"
 
-Ces comportements sont désormais également vérifiés par des tests automatisés.
+# Démarrer le serveur FastAPI
+python -m uvicorn src.api:app --reload --host 127.0.0.1 --port 8000
+```
 
-## 5. Tests automatisés et couverture
+La documentation interactive Swagger UI est disponible sur : `http://127.0.0.1:8000/docs`.
 
-Les tests automatisés ont été développés avec **Pytest** et la couverture a été mesurée avec **pytest-cov**.
+---
 
-La suite comporte actuellement **15 tests**, tous réussis.
+## 5. Logging structuré
+
+Le module standard **`logging`** est intégré dans l'ensemble des 5 modules de `src/` (`api.py`, `data_loader.py`, `preprocessing.py`, `predict.py`, `train.py`) :
+
+- `INFO` : chargement du dataset, étapes de nettoyage, entraînement, sauvegarde du modèle, requêtes `/health` et prédictions `/predict`.
+- `WARNING` : tentatives d'accès avec clé API absente ou invalide.
+- `ERROR` : clé API serveur manquante, modèle introuvable ou exceptions d'exécution (avec stacktrace).
+
+---
+
+## 6. Installation et packaging avec Poetry
+
+Les dépendances et la configuration qualité sont centralisées dans **`pyproject.toml`** (format PEP 621 / Poetry 2.x) et verrouillées dans **`poetry.lock`**.
+
+```powershell
+# Vérifier le fichier pyproject.toml et le lockfile
+poetry check
+
+# Installer les dépendances (production + développement)
+poetry install --with dev --no-interaction
+```
+
+---
+
+## 7. Qualité de code (Ruff & Black)
+
+Le dépôt utilise **Ruff** (linting + formatage) et **Black** (configuration dans `pyproject.toml`) :
+
+```powershell
+# Vérifier le lint et le formatage
+poetry run ruff check src tests
+poetry run ruff format --check src tests
+
+# Appliquer automatiquement les corrections / le formatage
+poetry run ruff check --fix src tests
+poetry run ruff format src tests
+```
+
+---
+
+## 8. Tests automatisés et couverture
+
+Les tests automatisés sont développés avec **Pytest** et la couverture est mesurée avec **pytest-cov**.
 
 ### Fonctionnalités testées
 
-- **API :** fonctionnement de `/health`, refus des requêtes non autorisées et prédiction avec une clé valide.
-- **Chargement des données :** type de données retourné, présence des colonnes attendues et dimensions du dataset.
-- **Prétraitement :** suppression de l'identifiant, conversion numérique, encodage de la cible et traitement des valeurs manquantes.
-- **Entraînement :** exécution du pipeline et vérification de la sauvegarde à l'aide d'un mock.
-- **Prédiction :** vérification du type de retour et des prédictions binaires avec des modèles simulés.
+- **API (`test_api.py`) :** `/health`, rejet `401` sans clé, validation Pydantic `422` et prédiction `200` avec clé valide.
+- **Chargement (`test_data_loader.py`) :** type de retour, colonnes attendues et dimensions du dataset.
+- **Prétraitement (`test_preprocessing.py`) :** suppression de `customerID`, conversion numérique, encodage de `Churn` et gestion des valeurs manquantes.
+- **Entraînement (`test_train.py`) :** exécution du pipeline et sauvegarde du modèle (avec mock).
+- **Prédiction (`test_predict.py`) :** type de retour et prédiction binaire.
 
-### Résultats de couverture
+### Exécution des tests
+
+```powershell
+poetry run pytest tests/ --cov=src --cov-report=term-missing
+```
+
+### Couverture mesurée
 
 | Module | Couverture |
 |---|---:|
@@ -104,104 +156,96 @@ La suite comporte actuellement **15 tests**, tous réussis.
 | `train.py` | 97 % |
 | **Couverture globale** | **85 %** |
 
-**Objectif du projet : couverture ≥ 75 %.**
+**Objectif du projet : couverture ≥ 75 % — atteint (85 %).**
 
-**Résultat actuel : 85 % — objectif atteint.**
+---
 
-### Exécution des tests
+## 9. Documentation technique (Sphinx)
 
-Depuis la racine du projet, dans un environnement Python où les dépendances sont installées :
+La documentation du projet est configurée avec **Sphinx** dans le dossier `docs/` (`conf.py`, `index.rst`, `modules.rst`), avec inspection automatique des docstrings de `src/` via `autodoc` et `napoleon`.
 
-```bash
-python -m pytest tests/ --cov=src --cov-report=term-missing
+### Générer la documentation HTML
+
+```powershell
+poetry run sphinx-build -W -b html docs docs/_build/html
 ```
 
-Dernier résultat obtenu :
+Les pages générées se trouvent dans `docs/_build/html/` (dossier ignoré par Git).
+
+---
+
+## 10. Intégration Continue (GitHub Actions)
+
+Un pipeline CI est configuré dans **`.github/workflows/ci.yml`** et s'exécute automatiquement à chaque `push` et `pull_request` sur `main` (`ubuntu-latest`) :
+
+1. Checkout du dépôt et installation de Python `3.12`.
+2. Installation de **Poetry** (`2.5.2`) et des dépendances (`poetry install --with dev`).
+3. Vérification du code avec **Ruff** (`check` et `format --check`).
+4. Exécution complète de la suite **Pytest**.
+5. Compilation de la documentation **Sphinx** (`-W` pour bloquer tout avertissement).
+
+---
+
+## 11. Structure du projet
 
 ```text
-15 passed in 4.07s
-TOTAL 135 statements, 20 missing, 85% coverage
-```
-
-La suite de tests continuera à être enrichie pendant le développement.
-
-## 6. Structure actuelle du projet
-
-```text
-Projet_software_enginner/
+Projet_SOFTWARE_ENGINEERING_Lamia_BOUGUENDOUZ_Arthur_PROUIN/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── data/
 │   └── Telco-Customer-Churn.csv
 ├── docs/
+│   ├── conf.py
+│   ├── index.rst
+│   └── modules.rst
 ├── models/
 │   └── churn_model.joblib
 ├── src/
 │   ├── __init__.py
+│   ├── api.py
 │   ├── data_loader.py
-│   ├── preprocessing.py
-│   ├── train.py
 │   ├── predict.py
-│   └── api.py
+│   ├── preprocessing.py
+│   └── train.py
 ├── tests/
 │   ├── test_api.py
 │   ├── test_data_loader.py
 │   ├── test_predict.py
 │   ├── test_preprocessing.py
 │   └── test_train.py
-├── .env
+├── .env                  # Non versionné (.gitignore)
 ├── .gitignore
+├── poetry.lock
+├── pyproject.toml
 └── README.md
 ```
 
-Le fichier `.env` contient des informations de configuration sensibles et est exclu du dépôt Git grâce au fichier `.gitignore`.
+---
 
-## 7. Technologies utilisées
-
-- Python
-- Pandas
-- Scikit-learn
-- Joblib
-- FastAPI
-- Pydantic
-- Uvicorn
-- python-dotenv
-- Pytest
-- pytest-cov
-- HTTPX
-- unittest.mock
-
-## 8. État d'avancement
+## 12. État d'avancement
 
 | Fonctionnalité | Statut |
 |---|---|
 | Sélection et chargement du dataset | Terminé |
 | Nettoyage des données | Terminé |
-| Entraînement du modèle | Terminé |
-| Évaluation initiale | Terminé |
-| Sauvegarde du modèle | Terminé |
-| Prédiction locale | Terminé |
+| Entraînement et évaluation initiale du modèle | Terminé |
+| Sauvegarde du modèle et prédiction locale | Terminé |
 | API FastAPI `/health` et `/predict` | Terminé |
-| Authentification par clé API | Implémentée et testée |
-| Tests automatisés | 15 tests réussis |
+| Validation Pydantic & authentification `X-API-Key` | Terminé |
+| Logging structuré dans `src/` | Terminé |
+| Tests automatisés (Pytest) | Terminé |
 | Couverture de code ≥ 75 % | **Atteint : 85 %** |
-| Logging | À faire |
-| Packaging avec Poetry | À faire |
-| Documentation Sphinx | À faire |
-| Qualité du code avec Ruff et Black | À faire |
-| Hooks pre-commit | À faire |
-| CI GitHub Actions | À faire |
+| Qualité du code (Ruff & Black) | Terminé |
+| Packaging avec Poetry (`pyproject.toml` & `poetry.lock`) | Terminé |
+| Documentation technique (Sphinx) | Terminé |
+| CI GitHub Actions (lint, tests, doc) | Terminé |
 
-## 9. Prochaines étapes
+---
 
-Les prochaines étapes prévues sont :
+## 13. Auteurs
 
-1. Mettre en place Ruff et Black pour améliorer la qualité et le formatage du code.
-2. Configurer les hooks pre-commit.
-3. Ajouter les logs applicatifs et améliorer la gestion des erreurs.
-4. Préparer le packaging du projet avec Poetry.
-5. Développer la documentation Sphinx.
-6. Configurer l'intégration continue avec GitHub Actions.
-7. Compléter l'évaluation du modèle et enrichir les tests.
+- **Arthur Prouin**
+- **Lamia Bouguendouz**
 
-
-
-**Projet en cours de développement — M2 Software Engineering for Data.**
+**M2 — Software Engineering for Data**
