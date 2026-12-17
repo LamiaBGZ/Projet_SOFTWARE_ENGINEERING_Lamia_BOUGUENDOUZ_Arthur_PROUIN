@@ -1,4 +1,3 @@
-
 import pandas as pd
 
 from src.data_loader import load_data
@@ -9,9 +8,7 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
 
     # Convertir TotalCharges en nombres
-    df["TotalCharges"] = pd.to_numeric(
-        df["TotalCharges"], errors="coerce"
-    )
+    df["TotalCharges"] = pd.to_numeric(df["TotalCharges"], errors="coerce")
 
     # Supprimer les lignes avec TotalCharges manquant
     df = df.dropna(subset=["TotalCharges"])

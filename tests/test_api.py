@@ -1,10 +1,7 @@
-
 import os
 
 from fastapi.testclient import TestClient
-
 from src.api import app
-
 
 client = TestClient(app)
 
@@ -22,9 +19,7 @@ def test_predict_without_api_key() -> None:
     response = client.post("/predict", json={})
 
     assert response.status_code == 401
-    assert response.json() == {
-        "detail": "Clé API absente ou invalide."
-    }
+    assert response.json() == {"detail": "Clé API absente ou invalide."}
 
 
 def test_predict_with_invalid_api_key() -> None:
@@ -36,9 +31,7 @@ def test_predict_with_invalid_api_key() -> None:
     )
 
     assert response.status_code == 401
-    assert response.json() == {
-        "detail": "Clé API absente ou invalide."
-    }
+    assert response.json() == {"detail": "Clé API absente ou invalide."}
 
 
 def test_predict_with_valid_api_key() -> None:

@@ -1,10 +1,7 @@
-
 from pathlib import Path
 from unittest.mock import patch
 
-import joblib
 from sklearn.pipeline import Pipeline
-
 from src.train import train_model
 
 

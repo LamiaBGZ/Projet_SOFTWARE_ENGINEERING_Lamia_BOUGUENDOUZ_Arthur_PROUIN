@@ -1,4 +1,3 @@
-
 import os
 import secrets
 from pathlib import Path
@@ -45,9 +44,7 @@ def verify_api_key(
             detail="La clé API du serveur n'est pas configurée.",
         )
 
-    if api_key is None or not secrets.compare_digest(
-        api_key, expected_key
-    ):
+    if api_key is None or not secrets.compare_digest(api_key, expected_key):
         raise HTTPException(
             status_code=401,
             detail="Clé API absente ou invalide.",
@@ -112,9 +109,7 @@ def predict_churn(
     prediction = int(model.predict(customer_df)[0])
 
     # Calculer la probabilité de départ
-    probability = float(
-        model.predict_proba(customer_df)[0][1]
-    )
+    probability = float(model.predict_proba(customer_df)[0][1])
 
     # Retourner la réponse JSON
     return {

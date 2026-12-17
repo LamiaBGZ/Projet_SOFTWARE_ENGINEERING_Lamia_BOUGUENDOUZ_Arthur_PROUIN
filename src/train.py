@@ -1,8 +1,6 @@
-
 from pathlib import Path
 
 import joblib
-
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score
@@ -25,9 +23,7 @@ def train_model() -> None:
     y = data["Churn"]
 
     # 3. Identifier les colonnes numériques et catégorielles
-    numeric_columns = X.select_dtypes(
-        include=["number"]
-    ).columns.tolist()
+    numeric_columns = X.select_dtypes(include=["number"]).columns.tolist()
 
     categorical_columns = X.select_dtypes(
         include=["object", "str", "category"]
